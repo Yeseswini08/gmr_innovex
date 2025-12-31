@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { getApiUrl } from '@/utils/api';
-import { Loader, Search, Eye, Phone, Building, User } from 'lucide-react';
+import { Loader, Search, Eye, Phone, Building, User, Activity } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import StartupDetails from './StartupDetails';
@@ -131,9 +131,10 @@ const Startups = () => {
         {/* Header */}
         <div className="flex-shrink-0 px-4 sm:px-6 lg:px-8 py-4 border-b border-gray-200 bg-white">
           <div className="flex justify-between items-center mb-4">
-            <h1 className="text-xl font-semibold text-gray-900">
-              Startups ({startups.length})
-            </h1>
+            <h1 className="text-xl font-semibold text-gray-900 flex items-center gap-2">
+  <Activity className="w-8 h-10 text-purple-500" /> {/* colored & animated icon */}
+  Startups ({startups.length})
+</h1>
             <div className="flex items-center gap-3">
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />

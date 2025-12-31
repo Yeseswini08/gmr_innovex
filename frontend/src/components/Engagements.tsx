@@ -11,7 +11,7 @@ import {
   Plus,
   Image as ImageIcon,
   Eye,
-  Calendar
+  Calendar, Users
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -164,9 +164,10 @@ const Engagements = () => {
         {/* Header */}
         <div className="flex-shrink-0 px-4 sm:px-6 lg:px-8 py-4 border-b border-gray-200 bg-white">
           <div className="flex justify-between items-center mb-4">
-            <h1 className="text-xl font-semibold text-gray-900">
-              Engagements ({filteredEngagements.length})
-            </h1>
+            <h1 className="text-xl font-semibold text-gray-900 flex items-center gap-2">
+  <Users className="w-8 h-10 text-blue-500 animate-pulse" /> {/* colored & animated icon */}
+  Engagements ({filteredEngagements.length})
+</h1>
             <div className="flex items-center gap-3">
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />

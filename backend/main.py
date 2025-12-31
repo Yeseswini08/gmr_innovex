@@ -9,6 +9,8 @@ from dotenv import load_dotenv
 from bson import ObjectId
 import orjson
 import importlib
+from bson import Binary
+import base64
 
 # Dynamically import boto3 and botocore.exceptions
 _boto3_spec = importlib.util.find_spec('boto3')
@@ -125,7 +127,14 @@ def project_list_helper(project) -> dict:
         "businessImpact": project["businessImpact"],
         "priority": project.get("priority"),
         "startupName": project["startupName"],
-        "kpis": project.get("kpis", {"operationalEfficiency": 0, "userExperience": 0, "complianceSafety": 0})
+        "startupStage": project.get("startupStage",""),
+        "kpis": project.get("kpis", {"operationalEfficiency": 0, "userExperience": 0, "complianceSafety": 0}),
+        "scalabilityScore": {
+    "technical": map_scalability(project.get("scalabilityScore", {}).get("technical", "")),
+    "operational": map_scalability(project.get("scalabilityScore", {}).get("operational", "")),
+    "integration": map_scalability(project.get("scalabilityScore", {}).get("integration", ""))
+}
+
     }
 
 # Pydantic models
@@ -183,8 +192,25 @@ class ProjectBase(BaseModel):
 
 class ProjectCreate(ProjectBase): pass
 class ProjectResponse(ProjectBase): id: str
+def map_scalability(value: str) -> int:
+    mapping = {
+        "High": 80,
+        "Medium": 50,
+        "Low": 20
+    }
+    return mapping.get(value, 0)
 
 def project_helper(project) -> dict:
+    files = []
+    for f in project.get("files", []):
+        data = f["data"]
+        if isinstance(data, Binary):
+            data = base64.b64encode(data).decode("utf-8")
+        files.append({
+            "name": f["name"],
+            "type": f["type"],
+            "data": data
+        })
     return {
         "id": str(project["_id"]),
         "name": project["name"],
@@ -237,7 +263,9 @@ class ProjectList(BaseModel):
     businessImpact: str
     priority: Optional[int] = None
     startupName: str
+    startupStage: Optional[str] = None
     kpis: Optional[dict] = None
+    scalabilityScore: Optional[dict] = None
 
 # Routes
 @app.get("/api/projects/list", response_model=List[ProjectList])
@@ -320,6 +348,45 @@ async def upload_file(file: UploadFile = File(...)):
         "type": file.content_type,
         "data": file_url
     }
+@app.post("/api/projects/{project_id}/upload_file")
+async def upload_file_to_mongo(project_id: str, file: UploadFile = File(...)):
+    if not ObjectId.is_valid(project_id):
+        raise HTTPException(status_code=400, detail="Invalid project ID")
+
+    data = await file.read()
+    file_doc = {
+        "name": file.filename,
+        "data": Binary(data),
+        "type": file.content_type
+    }
+
+    # Push file to project's files array
+    await projects_collection.update_one(
+        {"_id": ObjectId(project_id)},
+        {"$push": {"files": file_doc}}
+    )
+
+    return {"message": "File uploaded successfully"}
+@app.get("/api/projects/{project_id}/files")
+async def get_project_files(project_id: str):
+    if not ObjectId.is_valid(project_id):
+        raise HTTPException(status_code=400, detail="Invalid project ID")
+
+    project = await projects_collection.find_one({"_id": ObjectId(project_id)})
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+
+    files = project.get("files", [])
+    # Convert binary data to base64 for frontend download
+    result = []
+    for f in files:
+        result.append({
+            "name": f["name"],
+            "type": f["type"],
+            "data": base64.b64encode(f["data"]).decode("utf-8")
+        })
+
+    return result
 # --- UPDATED STARTUP MODELS AND ROUTES ---
 
 class ProjectSummary(BaseModel):

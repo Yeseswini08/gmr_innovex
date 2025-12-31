@@ -17,7 +17,7 @@ import { toast } from 'sonner';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 
-const API_URL = import.meta.env.VITE_API_URL || 'https://projects-2-4rox.onrender.com/api';
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000/api';
 
 const ProjectDetail = () => {
   const { id } = useParams<{ id: string }>();
@@ -50,6 +50,7 @@ const ProjectDetail = () => {
   const [editingUpdateText, setEditingUpdateText] = useState('');
   const [savingUpdate, setSavingUpdate] = useState(false);
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
   if (!e.target.files) return;
   setSelectedFiles(Array.from(e.target.files));
@@ -121,14 +122,13 @@ const ProjectDetail = () => {
   };
 
   const handleDownloadFile = (file: { name: string; type: string; data: string }) => {
-    const link = document.createElement('a');
-    link.href = file.data;
-    link.download = file.name;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-  };
-  
+  const link = document.createElement('a');
+  link.href = `data:${file.type};base64,${file.data}`; // Construct data URL
+  link.download = file.name;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+};
 
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (!e.target.files || !project) return;
@@ -185,46 +185,58 @@ console.log('Files in Updated Project:', updatedProject.files);
       setUploadingPhotos(false);
     }
   };
+// ... (rest of your imports and component code remain the same)
+
+// Replace the entire handleFileUpload function
 const handleFileUpload = async () => {
   if (!project || !project.id || selectedFiles.length === 0) {
     console.error("Upload aborted: Missing project, ID, or files");
     return;
   }
 
-  console.log("Starting file upload for project ID:", id);
+  console.log("Starting file upload to MongoDB for project ID:", id);
   console.log("Selected files:", selectedFiles.map(f => f.name));
 
   try {
     setUploadingFiles(true);
 
+    // Validate file sizes (prevent large uploads)
+    const maxSize = 10 * 1024 * 1024; // 10MB
+    for (const file of selectedFiles) {
+      if (file.size > maxSize) {
+        toast.error(`File "${file.name}" is too large. Maximum size is 10MB.`);
+        return;
+      }
+    }
+
+    // Read each file as base64 (similar to photo upload)
     const filesData = await Promise.all(
       selectedFiles.map(async (file) => {
-        console.log(`Uploading ${file.name} to S3...`);
-        const formData = new FormData();
-        formData.append("file", file);
-        
-        const uploadRes = await fetch(`${API_URL}/upload/file`, {
-          method: "POST",
-          body: formData,
+        return new Promise<{ name: string; type: string; data: string }>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => {
+            const base64Data = reader.result as string; // e.g., "data:application/pdf;base64,<base64string>"
+            // Extract just the base64 part (remove the data URL prefix)
+            const base64 = base64Data.split(',')[1];
+            resolve({
+              name: file.name,
+              type: file.type,
+              data: base64, // Store as base64 string
+            });
+          };
+          reader.onerror = reject;
+          reader.readAsDataURL(file); // Reads as base64 data URL
         });
-        
-        if (!uploadRes.ok) {
-          const errorText = await uploadRes.text();
-          console.error(`S3 upload failed for ${file.name}: ${uploadRes.status} - ${errorText}`);
-          throw new Error(`Failed to upload ${file.name} to S3: ${errorText}`);
-        }
-        
-        const { name, type, data: url } = await uploadRes.json();
-        console.log(`S3 upload successful for ${file.name}: ${url}`);
-        return { name, type, data: url };
       })
     );
 
-    console.log("All files uploaded to S3, updating project...");
+    console.log("Files encoded as base64, updating project...");
 
+    // Update the project with the new files (append to existing files)
     const updatedFiles = [...(project.files || []), ...filesData];
     const payload = { ...project, files: updatedFiles };
 
+    // Update the project in MongoDB via your existing PUT endpoint
     const res = await fetch(`${API_URL}/projects/${id}`, {
       method: "PUT",
       headers: {
@@ -254,7 +266,7 @@ const handleFileUpload = async () => {
     setUploadingFiles(false);
   }
 };
-
+// ... (rest of your component code remains the same, including downloadFile, which already handles base64)
   useEffect(() => {
     const fetchProject = async () => {
       if (!id) return;
@@ -1027,44 +1039,43 @@ const handleFileUpload = async () => {
               </Card>
             )}
             {project.files && project.files.length > 0 && (
-            <Card>
-              <CardHeader>
-                <CardTitle>Project Files</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-2">
-                  {project.files.map((file: { name: string; type: string; data: string }, index: number) => (
-                    <div key={index} className="flex items-center justify-between p-3 bg-gray-50 rounded-md">
-                      <div className="flex items-center space-x-3">
-                        <div className="text-sm font-medium text-gray-900">{file.name}</div>
-                        <Badge variant="outline" className="text-xs">{file.type}</Badge>
-                      </div>
-                      <div className="flex items-center space-x-2">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => handleDownloadFile(file)}
-                        >
-                          <Download className="w-4 h-4 mr-1" />
-                          Download
-                        </Button>
-                        {user?.role !== 'ed' && (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => handleDeleteFile(index)}
-                            className="text-red-600 hover:text-red-700"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </Button>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-          )}
+  <Card>
+    <CardHeader>
+      <CardTitle>Project Files</CardTitle>
+    </CardHeader>
+    <CardContent>
+      <div className="space-y-2">
+        {project.files.map((file: { name: string; type: string; data: string }, index: number) => (
+          <div key={index} className="flex items-center justify-between p-3 bg-gray-50 rounded-md">
+            <div className="flex items-center space-x-3">
+              <div className="text-sm font-medium text-gray-900">{file.name}</div>
+            </div>
+            <div className="flex items-center space-x-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => handleDownloadFile(file)}
+              >
+                <Download className="w-4 h-4 mr-1" />
+                Download
+              </Button>
+              {user?.role !== 'ed' && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handleDeleteFile(index)}
+                  className="text-red-600 hover:text-red-700"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </Button>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+    </CardContent>
+  </Card>
+)}
             
 
             {/* Project Description and Objective */}
@@ -1568,24 +1579,6 @@ const handleFileUpload = async () => {
 >
   Upload Files
 </Button>
-{project?.files?.length > 0 && (
-      <div style={{ marginTop: "20px" }}>
-        <h3>Uploaded Files</h3>
-
-        {project.files.map((file: any, index: number) => (
-          <div
-            key={index}
-            style={{ display: "flex", gap: "10px" }}
-          >
-            <span>{file.name}</span>
-            <a href={file.data} target="_blank" rel="noreferrer">
-              View
-            </a>
-          </div>
-        ))}
-      </div>
-    )}
-
                   <Button 
                     variant="outline" 
                     className="w-full justify-start"

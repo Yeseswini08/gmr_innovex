@@ -60,6 +60,11 @@ export interface Project {
   techTypes?: string[];
   files: { name: string; type: string; data: string }[];
 }
+interface ScalabilityScore {
+  technical?: "High" | "Medium" | "Low";
+  operational?: "High" | "Medium" | "Low";
+  integration?: "High" | "Medium" | "Low";
+}
 
 export interface ProjectContextType {
   projects: Project[];
@@ -77,6 +82,7 @@ export interface ProjectContextType {
     businessImpact?: string;
     location?: string;
     name?: string;
+    scalabilityScore?: ScalabilityScore;
   }) => Promise<Project[]>;
 }
 

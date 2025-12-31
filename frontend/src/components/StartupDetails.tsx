@@ -16,11 +16,50 @@ const StartupDetails = () => {
   useEffect(() => {
     const fetchDetails = async () => {
       try {
-        const response = await fetch(`${API_URL}/startups/${id}`);
+        setLoading(true);
+
+        // Try fetching by id/path param first
+        let response = await fetch(`${API_URL}/startups/${id}`);
+
+        // If direct fetch failed (404 or other), try searching by name
+        if (!response.ok) {
+          console.warn(`Startup fetch by id failed (${response.status}). Trying search by name...`);
+          const searchUrl = `${API_URL}/startups${id ? `?search=${encodeURIComponent(id)}` : ''}`;
+          const searchResp = await fetch(searchUrl);
+          if (searchResp.ok) {
+            const list = await searchResp.json();
+            if (Array.isArray(list) && list.length > 0) {
+              // Prefer exact (case-insensitive) name match, else first
+              const decoded = decodeURIComponent(id || '');
+              const found = list.find((s: any) => s.startupName && s.startupName.toLowerCase() === decoded.toLowerCase()) || list[0];
+
+              // If the found item has an id, attempt to fetch its full details
+              if (found && (found.id || found._id)) {
+                const finalId = found.id || found._id;
+                const finalResp = await fetch(`${API_URL}/startups/${finalId}`);
+                if (finalResp.ok) {
+                  const finalData = await finalResp.json();
+                  setData(finalData);
+                  return;
+                }
+              }
+
+              setData(found);
+              return;
+            }
+          }
+
+          // nothing found via search
+          setData(null);
+          return;
+        }
+
+        // Direct fetch succeeded
         const result = await response.json();
         setData(result);
       } catch (error) {
         console.error("Error:", error);
+        setData(null);
       } finally {
         setLoading(false);
       }
@@ -57,17 +96,17 @@ const StartupDetails = () => {
         {/* Projects List */}
         <h2 className="text-xl font-semibold mb-4">Projects</h2>
         <div className="space-y-3">
-          {data?.projects?.map((project: any) => (
-            <Link 
-              key={project.id} 
-              to={`/projects/${project.id}`} 
-              className="block p-4 bg-white border rounded-lg hover:border-blue-500 hover:bg-blue-50 transition-all group"
-            >
-              <div className="flex justify-between items-center">
-                <div className="flex items-center gap-3">
-                  <Briefcase className="w-5 h-5 text-gray-400 group-hover:text-blue-600" />
-                  <span className="font-medium text-gray-900">{project.name}</span>
-                </div>
+          {data?.projects?.map((project: any, index: number) => (
+  <Link 
+    key={project.id} 
+    to={`/projects/${project.id}`} 
+    className="block p-4 bg-white border rounded-lg hover:border-blue-500 hover:bg-blue-50 transition-all group"
+  >
+    <div className="flex justify-between items-center">
+      <div className="flex items-center gap-3">
+        <span className="font-medium text-gray-500">{index + 1}.</span> {/* Serial number */}
+        <span className="font-medium text-gray-900">{project.name}</span>
+      </div>
                 <span className="text-blue-600 text-sm">View Details →</span>
               </div>
             </Link>

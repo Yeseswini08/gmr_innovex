@@ -5,7 +5,7 @@ import { useProjects, Project } from '../contexts/ProjectContext';
 import PPTGenerator from './PPTGenerator';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { FileText, Loader2 } from 'lucide-react';
+import { FileText, Loader2, Layers } from 'lucide-react';
 
 const PPTPage = () => {
   const { fetchFilteredProjects} = useProjects();
@@ -52,7 +52,10 @@ const PPTPage = () => {
         <div className="mb-8">
           <div className="flex justify-between items-center mb-6">
             <div>
-              <h1 className="text-3xl font-bold text-gray-900">PowerPoint Generator</h1>
+              <h1 className="text-3xl font-bold text-gray-900 flex items-center gap-3">
+  <Layers className="w-8 h-10 text-blue-500" />
+  PowerPoint Generator
+</h1>
               <p className="text-gray-600 mt-1">
                 Create professional presentations from selected projects
               </p>

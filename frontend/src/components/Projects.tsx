@@ -7,7 +7,7 @@ import ProjectFilters from './ProjectFilters';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { Plus, Loader2, Search, Eye, ChevronDown, Flag } from 'lucide-react';
+import { Plus, Loader2, Search, Eye, ChevronDown, Flag,ClipboardList } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
 // Debounce function to limit API calls
@@ -197,9 +197,10 @@ const Projects = () => {
         {/* Header */}
         <div className="flex-shrink-0 px-4 sm:px-6 lg:px-8 py-4 border-b border-gray-200 bg-white">
           <div className="flex justify-between items-center mb-4">
-            <h1 className="text-xl font-semibold text-gray-900">
-              Active Projects ({filteredProjects.length})
-            </h1>
+            <h1 className="text-xl font-semibold text-gray-900 flex items-center gap-2">
+  <ClipboardList className="w-8 h-10 text-gray-500" /> {/* icon */}
+  Active Projects ({filteredProjects.length})
+</h1>
             <div className="flex items-center gap-3">
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
@@ -211,11 +212,11 @@ const Projects = () => {
                 />
               </div>
               {user?.role !== 'ed' && (
-                <Button 
+                <Button
                   onClick={() => navigate('/new-project')}
-                  className="bg-blue-600 hover:bg-blue-700 h-9 text-sm"
+                  className="flex items-center h-8 px-3 text-xs bg-blue-600 text-white rounded-md shadow-sm hover:bg-blue-700 hover:shadow-md transition-all duration-200"
                 >
-                  <Plus className="w-4 h-4 mr-1" />
+                  <Plus className="w-4 h-4 mr-1" /> {/* slightly bigger icon */}
                   New Project
                 </Button>
               )}
